@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-cn" dir="auto" data-theme="auto">
+
+<head><meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+<meta name="robots" content="index, follow">
+<title>Linux 上排查内存不足的三个命令 | 技术笔记</title>
+<meta name="keywords" content="Linux, 排查">
+<meta name="description" content="服务器内存告急时，先别急着重启。用下面三个命令定位问题，再决定怎么处理。
+先看总体：free
+free -h
+输出里重点看 available 这一列，它是真正还能用的内存。free 很小不一定有问题，Linux 会把空闲内存拿去做缓存；但 available 持续走低，就说明内存真的紧张了。
+再看是谁在吃内存：ps
+ps aux --sort=-%mem | head -10
+按内存占用从大到小列出进程，一眼就能看到是谁占了大头。确认进程名和启动时间，别误杀系统进程。找到可以停的服务，先停掉它，再看 available 有没有回升。
+查磁盘和交换分区：df 与 swapon
+df -h
+swapon --show
+磁盘满了也会拖垮服务，顺手查一下。交换分区被大量使用，说明内存已经不够，进程在频繁换页，这时服务会明显变慢。
+什么时候该考虑升级内存
+如果 available 长期低于总内存的一成，或者交换分区一直被大量使用，说明机器的内存确实不够用了。这时候先看能不能停掉不必要的服务、调低缓存；实在压不下来，再考虑升级内存或换一台配置更高的机器，不要只靠加交换分区硬撑，交换分区再大也补不上内存不足。
+小结
+排查顺序是：free 看总量，ps 找元凶，df 排除磁盘问题。处理完记得把结论记下来，下次再遇到同样现象，直接按这个顺序走一遍就行。">
+<meta name="author" content="">
+<link rel="canonical" href="https://blog.zhongxw666.top/posts/linux-%E6%8E%92%E6%9F%A5%E5%86%85%E5%AD%98%E4%B8%8D%E8%B6%B3/">
+<link crossorigin="anonymous" href="/assets/css/stylesheet.b5fe519ca49e8fc67a37c24e16367e31746cd89603f520a6e612a2c56efc1d72.css" integrity="sha256-tf5RnKSej8Z6N8JOFjZ&#43;MXRs2JYD9SCm5hKixW78HXI=" rel="preload stylesheet" as="style">
+<link rel="icon" href="https://blog.zhongxw666.top/favicon.ico">
+<link rel="icon" type="image/png" sizes="16x16" href="https://blog.zhongxw666.top/favicon-16x16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="https://blog.zhongxw666.top/favicon-32x32.png">
+<link rel="apple-touch-icon" href="https://blog.zhongxw666.top/apple-touch-icon.png">
+<link rel="mask-icon" href="https://blog.zhongxw666.top/safari-pinned-tab.svg">
+<meta name="theme-color" content="#2e2e33">
+<meta name="msapplication-TileColor" content="#2e2e33">
+<link rel="alternate" hreflang="zh-cn" href="https://blog.zhongxw666.top/posts/linux-%E6%8E%92%E6%9F%A5%E5%86%85%E5%AD%98%E4%B8%8D%E8%B6%B3/">
+<noscript>
+    <style>
+        #theme-toggle,
+        .top-link {
+            display: none;
+        }
+
+    </style>
+    <style>
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --theme: rgb(29, 30, 32);
+                --entry: rgb(46, 46, 51);
+                --primary: rgb(218, 218, 219);
+                --secondary: rgb(155, 156, 157);
+                --tertiary: rgb(65, 66, 68);
+                --content: rgb(196, 196, 197);
+                --code-block-bg: rgb(46, 46, 51);
+                --code-bg: rgb(55, 56, 62);
+                --border: rgb(51, 51, 51);
+                color-scheme: dark;
+            }
+
+            .list {
+                background: var(--theme);
+            }
+
+            .toc {
+                background: var(--entry);
+            }
+        }
+
+    </style>
+</noscript>
+<script>
+    if (localStorage.getItem("pref-theme") === "dark") {
+        document.querySelector("html").dataset.theme = 'dark';
+    } else if (localStorage.getItem("pref-theme") === "light") {
+       document.querySelector("html").dataset.theme = 'light';
+    } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.querySelector("html").dataset.theme = 'dark';
+    } else {
+        document.querySelector("html").dataset.theme = 'light';
+    }
+
+</script><meta property="og:url" content="https://blog.zhongxw666.top/posts/linux-%E6%8E%92%E6%9F%A5%E5%86%85%E5%AD%98%E4%B8%8D%E8%B6%B3/">
+  <meta property="og:site_name" content="技术笔记">
+  <meta property="og:title" content="Linux 上排查内存不足的三个命令">
+  <meta property="og:description" content="服务器内存告急时，先别急着重启。用下面三个命令定位问题，再决定怎么处理。
+先看总体：free free -h 输出里重点看 available 这一列，它是真正还能用的内存。free 很小不一定有问题，Linux 会把空闲内存拿去做缓存；但 available 持续走低，就说明内存真的紧张了。
+再看是谁在吃内存：ps ps aux --sort=-%mem | head -10 按内存占用从大到小列出进程，一眼就能看到是谁占了大头。确认进程名和启动时间，别误杀系统进程。找到可以停的服务，先停掉它，再看 available 有没有回升。
+查磁盘和交换分区：df 与 swapon df -h swapon --show 磁盘满了也会拖垮服务，顺手查一下。交换分区被大量使用，说明内存已经不够，进程在频繁换页，这时服务会明显变慢。
+什么时候该考虑升级内存 如果 available 长期低于总内存的一成，或者交换分区一直被大量使用，说明机器的内存确实不够用了。这时候先看能不能停掉不必要的服务、调低缓存；实在压不下来，再考虑升级内存或换一台配置更高的机器，不要只靠加交换分区硬撑，交换分区再大也补不上内存不足。
+小结 排查顺序是：free 看总量，ps 找元凶，df 排除磁盘问题。处理完记得把结论记下来，下次再遇到同样现象，直接按这个顺序走一遍就行。">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:type" content="article">
+    <meta property="article:section" content="posts">
+    <meta property="article:published_time" content="2026-12-06T20:30:00+08:00">
+    <meta property="article:modified_time" content="2026-12-06T20:30:00+08:00">
+    <meta property="article:tag" content="Linux">
+    <meta property="article:tag" content="排查">
+
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Linux 上排查内存不足的三个命令">
+  <meta name="twitter:description" content="服务器内存告急时，先别急着重启。用下面三个命令定位问题，再决定怎么处理。
+先看总体：free free -h 输出里重点看 available 这一列，它是真正还能用的内存。free 很小不一定有问题，Linux 会把空闲内存拿去做缓存；但 available 持续走低，就说明内存真的紧张了。
+再看是谁在吃内存：ps ps aux --sort=-%mem | head -10 按内存占用从大到小列出进程，一眼就能看到是谁占了大头。确认进程名和启动时间，别误杀系统进程。找到可以停的服务，先停掉它，再看 available 有没有回升。
+查磁盘和交换分区：df 与 swapon df -h swapon --show 磁盘满了也会拖垮服务，顺手查一下。交换分区被大量使用，说明内存已经不够，进程在频繁换页，这时服务会明显变慢。
+什么时候该考虑升级内存 如果 available 长期低于总内存的一成，或者交换分区一直被大量使用，说明机器的内存确实不够用了。这时候先看能不能停掉不必要的服务、调低缓存；实在压不下来，再考虑升级内存或换一台配置更高的机器，不要只靠加交换分区硬撑，交换分区再大也补不上内存不足。
+小结 排查顺序是：free 看总量，ps 找元凶，df 排除磁盘问题。处理完记得把结论记下来，下次再遇到同样现象，直接按这个顺序走一遍就行。">
+
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position":  1 ,
+      "name": "Posts",
+      "item": "https://blog.zhongxw666.top/posts/"
+    }, 
+    {
+      "@type": "ListItem",
+      "position":  2 ,
+      "name": "Linux 上排查内存不足的三个命令",
+      "item": "https://blog.zhongxw666.top/posts/linux-%E6%8E%92%E6%9F%A5%E5%86%85%E5%AD%98%E4%B8%8D%E8%B6%B3/"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Linux 上排查内存不足的三个命令",
+  "name": "Linux 上排查内存不足的三个命令",
+  "description": "服务器内存告急时，先别急着重启。用下面三个命令定位问题，再决定怎么处理。\n先看总体：free free -h 输出里重点看 available 这一列，它是真正还能用的内存。free 很小不一定有问题，Linux 会把空闲内存拿去做缓存；但 available 持续走低，就说明内存真的紧张了。\n再看是谁在吃内存：ps ps aux --sort=-%mem | head -10 按内存占用从大到小列出进程，一眼就能看到是谁占了大头。确认进程名和启动时间，别误杀系统进程。找到可以停的服务，先停掉它，再看 available 有没有回升。\n查磁盘和交换分区：df 与 swapon df -h swapon --show 磁盘满了也会拖垮服务，顺手查一下。交换分区被大量使用，说明内存已经不够，进程在频繁换页，这时服务会明显变慢。\n什么时候该考虑升级内存 如果 available 长期低于总内存的一成，或者交换分区一直被大量使用，说明机器的内存确实不够用了。这时候先看能不能停掉不必要的服务、调低缓存；实在压不下来，再考虑升级内存或换一台配置更高的机器，不要只靠加交换分区硬撑，交换分区再大也补不上内存不足。\n小结 排查顺序是：free 看总量，ps 找元凶，df 排除磁盘问题。处理完记得把结论记下来，下次再遇到同样现象，直接按这个顺序走一遍就行。\n",
+  "keywords": [
+    "Linux", "排查"
+  ],
+  "articleBody": "服务器内存告急时，先别急着重启。用下面三个命令定位问题，再决定怎么处理。\n先看总体：free free -h 输出里重点看 available 这一列，它是真正还能用的内存。free 很小不一定有问题，Linux 会把空闲内存拿去做缓存；但 available 持续走低，就说明内存真的紧张了。\n再看是谁在吃内存：ps ps aux --sort=-%mem | head -10 按内存占用从大到小列出进程，一眼就能看到是谁占了大头。确认进程名和启动时间，别误杀系统进程。找到可以停的服务，先停掉它，再看 available 有没有回升。\n查磁盘和交换分区：df 与 swapon df -h swapon --show 磁盘满了也会拖垮服务，顺手查一下。交换分区被大量使用，说明内存已经不够，进程在频繁换页，这时服务会明显变慢。\n什么时候该考虑升级内存 如果 available 长期低于总内存的一成，或者交换分区一直被大量使用，说明机器的内存确实不够用了。这时候先看能不能停掉不必要的服务、调低缓存；实在压不下来，再考虑升级内存或换一台配置更高的机器，不要只靠加交换分区硬撑，交换分区再大也补不上内存不足。\n小结 排查顺序是：free 看总量，ps 找元凶，df 排除磁盘问题。处理完记得把结论记下来，下次再遇到同样现象，直接按这个顺序走一遍就行。\n",
+  "wordCount" : "38",
+  "inLanguage": "zh-cn",
+  "datePublished": "2026-12-06T20:30:00+08:00",
+  "dateModified": "2026-12-06T20:30:00+08:00",
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://blog.zhongxw666.top/posts/linux-%E6%8E%92%E6%9F%A5%E5%86%85%E5%AD%98%E4%B8%8D%E8%B6%B3/"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "技术笔记",
+    "logo": {
+      "@type": "ImageObject",
+      "url": "https://blog.zhongxw666.top/favicon.ico"
+    }
+  }
+}
+</script>
+</head>
+<body id="top">
+    <header class="header">
+    <nav class="header-nav">
+        <div class="logo">
+            <a href="https://blog.zhongxw666.top/" accesskey="h" title="技术笔记 (Alt + H)">技术笔记</a>
+            <div class="logo-switches">
+                <button id="theme-toggle" class="theme-toggle" accesskey="t" title="(Alt + T)" aria-label="Toggle theme">
+                    <svg class="moon" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                    <svg class="sun" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="5"></circle>
+                        <line x1="12" y1="1" x2="12" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="23"></line>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                        <line x1="1" y1="12" x2="3" y2="12"></line>
+                        <line x1="21" y1="12" x2="23" y2="12"></line>
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                    </svg>
+                </button>
+            </div>
+        </div>
+        <ul id="menu" class="menu">
+            <li>
+                <a href="https://blog.zhongxw666.top/posts/" title="文章">
+                    <span>文章</span>
+                </a>
+            </li>
+        </ul>
+    </nav>
+</header>
+<main class="main">
+
+<article class="post-single">
+  <header class="post-header">
+    <nav class="breadcrumbs" role="navigation" aria-label="Breadcrumb">
+            <a href="/">Home</a>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right">
+                <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+            <a href="/posts/">Posts</a>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right">
+        <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+</nav>
+    <h1 class="post-title entry-hint-parent">
+      Linux 上排查内存不足的三个命令
+    </h1>
+    <div class="post-meta">
+
+<span title='2026-12-06T20:30:00+08:00'>December 6, 2026</span>&nbsp;·&nbsp;<span>1 min</span>
+
+</div>
+  </header> 
+  <div class="post-content md-content"><p>服务器内存告急时，先别急着重启。用下面三个命令定位问题，再决定怎么处理。</p>
+<h2 id="先看总体free">先看总体：free<a hidden class="anchor" aria-hidden="true" href="#先看总体free">#</a></h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>free -h
+</span></span></code></pre></div><p>输出里重点看 <code>available</code> 这一列，它是真正还能用的内存。<code>free</code> 很小不一定有问题，Linux 会把空闲内存拿去做缓存；但 <code>available</code> 持续走低，就说明内存真的紧张了。</p>
+<h2 id="再看是谁在吃内存ps">再看是谁在吃内存：ps<a hidden class="anchor" aria-hidden="true" href="#再看是谁在吃内存ps">#</a></h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>ps aux --sort<span style="color:#f92672">=</span>-%mem | head -10
+</span></span></code></pre></div><p>按内存占用从大到小列出进程，一眼就能看到是谁占了大头。确认进程名和启动时间，别误杀系统进程。找到可以停的服务，先停掉它，再看 <code>available</code> 有没有回升。</p>
+<h2 id="查磁盘和交换分区df-与-swapon">查磁盘和交换分区：df 与 swapon<a hidden class="anchor" aria-hidden="true" href="#查磁盘和交换分区df-与-swapon">#</a></h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>df -h
+</span></span><span style="display:flex;"><span>swapon --show
+</span></span></code></pre></div><p>磁盘满了也会拖垮服务，顺手查一下。交换分区被大量使用，说明内存已经不够，进程在频繁换页，这时服务会明显变慢。</p>
+<h2 id="什么时候该考虑升级内存">什么时候该考虑升级内存<a hidden class="anchor" aria-hidden="true" href="#什么时候该考虑升级内存">#</a></h2>
+<p>如果 <code>available</code> 长期低于总内存的一成，或者交换分区一直被大量使用，说明机器的内存确实不够用了。这时候先看能不能停掉不必要的服务、调低缓存；实在压不下来，再考虑升级内存或换一台配置更高的机器，不要只靠加交换分区硬撑，交换分区再大也补不上内存不足。</p>
+<h2 id="小结">小结<a hidden class="anchor" aria-hidden="true" href="#小结">#</a></h2>
+<p>排查顺序是：<code>free</code> 看总量，<code>ps</code> 找元凶，<code>df</code> 排除磁盘问题。处理完记得把结论记下来，下次再遇到同样现象，直接按这个顺序走一遍就行。</p>
+
+
+  </div>
+
+  <footer class="post-footer">
+    <ul class="post-tags">
+      <li><a href="https://blog.zhongxw666.top/tags/linux/">Linux</a></li>
+      <li><a href="https://blog.zhongxw666.top/tags/%E6%8E%92%E6%9F%A5/">排查</a></li>
+    </ul>
+<nav class="paginav">
+  <a class="next" href="https://blog.zhongxw666.top/posts/git-%E5%B8%B8%E7%94%A8%E5%91%BD%E4%BB%A4%E5%A4%87%E5%BF%98/">
+    <span class="title"> »</span>
+    <span>Git 常用命令备忘：从提交到回退</span>
+  </a>
+</nav>
+
+  </footer>
+</article>
+    </main>
+    
+<footer class="footer">
+        <span>&copy; 2026 <a href="https://blog.zhongxw666.top/">技术笔记</a></span> · 
+
+    
+    
+    <span>
+        Powered by
+        <a href="https://gohugo.io/?utm_source=papermod" rel="noopener" target="_blank">Hugo</a> &
+        <a href="https://github.com/adityatelange/hugo-PaperMod/" rel="noopener" target="_blank">PaperMod</a>
+    </span>
+</footer>
+<a href="#top" id="top-link" class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey="g">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up">
+        <polyline points="17 11 12 6 7 11"></polyline>
+        <polyline points="17 18 12 13 7 18"></polyline>
+    </svg>
+</a>
+
+<script>
+    let menu = document.getElementById('menu');
+    if (menu) {
+        
+        const scrollPosition = localStorage.getItem("menu-scroll-position");
+        if (scrollPosition) {
+            menu.scrollLeft = parseInt(scrollPosition, 10);
+        }
+        
+        
+        let menuScrollTimeout;
+        menu.addEventListener("scroll", function () {
+            clearTimeout(menuScrollTimeout);
+            menuScrollTimeout = setTimeout(function () {
+                localStorage.setItem("menu-scroll-position", menu.scrollLeft);
+            }, 150);
+        }, { passive: true });
+    }
+
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        anchor.addEventListener("click", function (e) {
+            e.preventDefault();
+            var id = this.getAttribute("href").substr(1);
+            const target = document.querySelector(`[id='${decodeURIComponent(id)}']`);
+            if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                target.scrollIntoView({
+                    behavior: "smooth"
+                });
+            } else {
+                target.scrollIntoView();
+            }
+            
+            
+            if (target.tabIndex < 0 && !target.hasAttribute("tabindex")) {
+                target.setAttribute("tabindex", "-1");
+            }
+            target.focus({ preventScroll: true });
+            if (id === "top") {
+                history.replaceState(null, null, " ");
+            } else {
+                history.pushState(null, null, `#${id}`);
+            }
+        });
+    });
+
+</script>
+<script>
+    var toplink = document.getElementById("top-link");
+    var scrollTicking = false;
+    
+    window.addEventListener("scroll", function () {
+        if (scrollTicking) {
+            return;
+        }
+        scrollTicking = true;
+        requestAnimationFrame(function () {
+            const scrollThreshold = window.innerHeight;
+            const shown = document.body.scrollTop > scrollThreshold || document.documentElement.scrollTop > scrollThreshold;
+            toplink.classList.toggle("hidden", !shown);
+            scrollTicking = false;
+        });
+    }, { passive: true });
+
+</script>
+<script>
+    document.getElementById("theme-toggle").addEventListener("click", () => {
+        const html = document.querySelector("html");
+        if (html.dataset.theme === "dark") {
+            html.dataset.theme = 'light';
+            localStorage.setItem("pref-theme", 'light');
+        } else {
+            html.dataset.theme = 'dark';
+            localStorage.setItem("pref-theme", 'dark');
+        }
+    })
+
+</script>
+<script>
+    document.querySelectorAll('pre > code').forEach((codeblock) => {
+        const container = codeblock.parentNode.parentNode;
+
+        const copybutton = document.createElement('button');
+        copybutton.classList.add('copy-code');
+        copybutton.innerHTML = 'copy';
+
+        function copyingDone() {
+            copybutton.innerHTML = 'copied!';
+            setTimeout(() => {
+                copybutton.innerHTML = 'copy';
+            }, 2000);
+        }
+
+        copybutton.addEventListener('click', (cb) => {
+            if ('clipboard' in navigator) {
+                navigator.clipboard.writeText(codeblock.textContent);
+                copyingDone();
+                return;
+            }
+
+            const range = document.createRange();
+            range.selectNodeContents(codeblock);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            try {
+                document.execCommand('copy');
+                copyingDone();
+            } catch (e) { };
+            selection.removeRange(range);
+        });
+
+        if (container.classList.contains("highlight")) {
+            container.appendChild(copybutton);
+        } else if (container.parentNode.firstChild == container) {
+            
+        } else if (codeblock.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName == "TABLE") {
+            
+            codeblock.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(copybutton);
+        } else {
+            
+            codeblock.parentNode.appendChild(copybutton);
+        }
+    });
+</script>
+</body>
+
+</html>

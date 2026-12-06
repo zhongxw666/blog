@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>排查 on 技术笔记</title>
+    <link>https://blog.zhongxw666.top/tags/%E6%8E%92%E6%9F%A5/</link>
+    <description>Recent content in 排查 on 技术笔记</description>
+    <generator>Hugo</generator>
+    <language>zh-CN</language>
+    <lastBuildDate>Sun, 06 Dec 2026 20:30:00 +0800</lastBuildDate>
+    <atom:link href="https://blog.zhongxw666.top/tags/%E6%8E%92%E6%9F%A5/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Linux 上排查内存不足的三个命令</title>
+      <link>https://blog.zhongxw666.top/posts/linux-%E6%8E%92%E6%9F%A5%E5%86%85%E5%AD%98%E4%B8%8D%E8%B6%B3/</link>
+      <pubDate>Sun, 06 Dec 2026 20:30:00 +0800</pubDate>
+      <guid>https://blog.zhongxw666.top/posts/linux-%E6%8E%92%E6%9F%A5%E5%86%85%E5%AD%98%E4%B8%8D%E8%B6%B3/</guid>
+      <description>&lt;p&gt;服务器内存告急时，先别急着重启。用下面三个命令定位问题，再决定怎么处理。&lt;/p&gt;
+&lt;h2 id=&#34;先看总体free&#34;&gt;先看总体：free&lt;/h2&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;free -h
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;p&gt;输出里重点看 &lt;code&gt;available&lt;/code&gt; 这一列，它是真正还能用的内存。&lt;code&gt;free&lt;/code&gt; 很小不一定有问题，Linux 会把空闲内存拿去做缓存；但 &lt;code&gt;available&lt;/code&gt; 持续走低，就说明内存真的紧张了。&lt;/p&gt;
+&lt;h2 id=&#34;再看是谁在吃内存ps&#34;&gt;再看是谁在吃内存：ps&lt;/h2&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;ps aux --sort&lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt;-%mem | head -10
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;p&gt;按内存占用从大到小列出进程，一眼就能看到是谁占了大头。确认进程名和启动时间，别误杀系统进程。找到可以停的服务，先停掉它，再看 &lt;code&gt;available&lt;/code&gt; 有没有回升。&lt;/p&gt;
+&lt;h2 id=&#34;查磁盘和交换分区df-与-swapon&#34;&gt;查磁盘和交换分区：df 与 swapon&lt;/h2&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;df -h
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;swapon --show
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;p&gt;磁盘满了也会拖垮服务，顺手查一下。交换分区被大量使用，说明内存已经不够，进程在频繁换页，这时服务会明显变慢。&lt;/p&gt;
+&lt;h2 id=&#34;什么时候该考虑升级内存&#34;&gt;什么时候该考虑升级内存&lt;/h2&gt;
+&lt;p&gt;如果 &lt;code&gt;available&lt;/code&gt; 长期低于总内存的一成，或者交换分区一直被大量使用，说明机器的内存确实不够用了。这时候先看能不能停掉不必要的服务、调低缓存；实在压不下来，再考虑升级内存或换一台配置更高的机器，不要只靠加交换分区硬撑，交换分区再大也补不上内存不足。&lt;/p&gt;
+&lt;h2 id=&#34;小结&#34;&gt;小结&lt;/h2&gt;
+&lt;p&gt;排查顺序是：&lt;code&gt;free&lt;/code&gt; 看总量，&lt;code&gt;ps&lt;/code&gt; 找元凶，&lt;code&gt;df&lt;/code&gt; 排除磁盘问题。处理完记得把结论记下来，下次再遇到同样现象，直接按这个顺序走一遍就行。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>
